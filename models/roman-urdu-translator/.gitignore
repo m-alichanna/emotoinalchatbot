@@ -1,0 +1,46 @@
+# ---------------------------------------------------------------- too big for git
+# Training checkpoints (~930 MB each) and the exported model (156 MB) both exceed
+# GitHub's 100 MB per-file limit. Publish them as a release asset or on the
+# Hugging Face Hub instead -- see "Getting the model" in the README.
+*_weights/
+export/
+
+# The published dataset (413 MB parquet). Lives on the Hugging Face Hub;
+# rebuild locally with `python export_dataset.py`.
+roman-urdu-parallel/
+
+# Rebuild scratch space for the corpus; roman-urdu-parallel/ is the real artifact
+corpus_cache/
+
+# ------------------------------------------------------------------- run outputs
+*.log
+*.png
+
+# Hugging Face dataset cache, if HF_HOME is pointed at the project
+.cache/
+
+# ----------------------------------------------------------------------- python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+*.egg-info/
+
+# ------------------------------------------------------------------------ kept
+# These are deliberately NOT ignored, despite being generated:
+#   roman_urdu_map.json          728 KB - mining it needs a 1.2 GB download; shipping
+#                                         it makes `python urdu.py` work on a fresh clone
+#   tokenizer_joint.json         1.6 MB - required to use the model at all
+#   runs/en-ur_roman/metrics.csv  88 KB - trained_model.ipynb plots it; without it that
+#                                         notebook is broken on a fresh clone
+#   CHANGES.pdf                   80 KB - a deliverable
+
+# Notebook checkpoints and local scratch
+*.ipynb_checkpoints/
+
+# ONNX artefacts. Regenerate with scripts/export_onnx.py; the int8 pair is
+# ~84 MB and the fp32 pair ~326 MB, and neither belongs in git when the Space
+# and the Hub already carry them.
+web/model/
+scripts/.tokenizer-cases.json

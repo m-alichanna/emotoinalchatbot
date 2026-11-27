@@ -1,0 +1,15 @@
+# Core runtime: everything train.py and translate.py need. Nothing else.
+# This is the list the Dockerfile will install.
+#
+#   pip install -r requirements.txt
+#
+# The index below serves the CUDA 12.8 PyTorch build, which is mandatory for
+# Blackwell GPUs (RTX 50xx / sm_120) and works on all older CUDA cards too.
+# Swap it for https://download.pytorch.org/whl/cpu on a CPU-only machine.
+--extra-index-url https://download.pytorch.org/whl/cu128
+
+torch==2.11.0+cu128
+datasets==5.0.1
+tokenizers==0.23.1
+torchmetrics==1.9.0
+numpy==2.4.6

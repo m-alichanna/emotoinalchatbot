@@ -1,0 +1,32 @@
+# Conda environment for the English <-> Roman Urdu transformer.
+#
+#   conda env create -f environment.yml
+#   conda activate langtranslator
+#
+# The pip block pulls PyTorch from the official CUDA 12.8 wheel index. That build
+# is required for Blackwell cards (RTX 50xx / sm_120); it also covers every older
+# CUDA GPU back to Maxwell. For a CPU-only or ROCm machine, replace the index URL
+# and the torch pin with the line from https://pytorch.org/get-started/locally/
+#
+# Versions are pinned so a rebuilt environment reproduces the trained model.
+name: langtranslator
+
+channels:
+  - conda-forge
+
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      # --- core: training and inference ---
+      - torch==2.11.0+cu128
+      - datasets==5.0.1        # Hugging Face corpus loader (opus_books)
+      - tokenizers==0.23.1     # Rust word-level tokenizer
+      - torchmetrics==1.9.0    # CER / WER / BLEU
+      - numpy==2.4.6
+      # --- extras: attention_visual.ipynb only, safe to drop from a runtime image ---
+      - pandas==3.0.5
+      - altair==6.2.2
+      - jupyterlab==4.6.2
+      - ipykernel==7.3.0

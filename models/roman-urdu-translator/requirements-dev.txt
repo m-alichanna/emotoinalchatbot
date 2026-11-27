@@ -1,0 +1,16 @@
+# Extras that are not needed to train or translate, only to rebuild the corpus
+# or to rebuild the browser demo.
+#
+#   pip install -r requirements.txt -r requirements-dev.txt
+-r requirements.txt
+
+# corpus.py: LaBSE semantic alignment scoring. Pulls in transformers (~2 GB
+# model on first use). Only needed when rebuilding the corpus from scratch.
+sentence-transformers==5.7.0
+
+# scripts/export_onnx.py and scripts/check_onnx.py: the browser build.
+onnx==1.22.0
+onnxruntime==1.28.0
+
+# scripts/upload_weights.py: publishing weights to the Hub.
+huggingface_hub>=0.34

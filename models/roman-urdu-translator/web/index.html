@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>English ↔ Roman Urdu — runs in your browser</title>
+<meta name="description" content="An 81M-parameter encoder-decoder transformer, written from scratch and running entirely in the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f3f1ec;
+    --card: #efece6;
+    --ink: #1e1c19;
+    --ink-soft: #55514a;
+    --ink-faint: #8b857b;
+    --rule: #d8d4cb;
+    --rule-soft: #e4e0d8;
+    --rubric: #7a2e2e;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --serif: Newsreader, Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2.5rem 1.25rem 4rem;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 46rem; margin: 0 auto; }
+
+  .label {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(1.6rem, 5vw, 2.25rem);
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+    margin: 0.75rem 0 0;
+  }
+  .lede { color: var(--ink-soft); margin: 0.9rem 0 0; font-size: 15.5px; }
+  hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
+
+  /* ── loading ─────────────────────────────────────────────── */
+  #boot { margin-top: 2rem; }
+  #bar {
+    height: 2px;
+    background: var(--rule-soft);
+    margin-top: 0.9rem;
+    overflow: hidden;
+  }
+  #fill { height: 100%; width: 0; background: var(--rubric); transition: width 200ms linear; }
+  #bootnote { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); margin: 0.75rem 0 0; }
+
+  /* ── app ─────────────────────────────────────────────────── */
+  #app[hidden] { display: none; }
+
+  .dirs { display: flex; border: 1px solid var(--rule); width: max-content; max-width: 100%; flex-wrap: wrap; }
+  .dirs button {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.6rem 1rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink-faint);
+    cursor: pointer;
+    transition: background 160ms ease, color 160ms ease;
+  }
+  .dirs button + button { border-left: 1px solid var(--rule); }
+  .dirs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+  textarea {
+    width: 100%;
+    min-height: 6.5rem;
+    margin-top: 1.25rem;
+    padding: 1rem 1.1rem;
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 0;
+    resize: vertical;
+  }
+  textarea:focus { outline: 2px solid var(--rubric); outline-offset: 2px; }
+
+  .row { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
+  #go {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    padding: 0.8rem 1.7rem;
+    color: var(--paper);
+    background: var(--ink);
+    border: 1px solid var(--ink);
+    cursor: pointer;
+    transition: background 160ms ease;
+  }
+  #go:hover:not(:disabled) { background: var(--rubric); border-color: var(--rubric); }
+  #go:disabled { opacity: 0.45; cursor: default; }
+  #note { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); }
+
+  #out {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.4rem;
+    border: 1px solid var(--rule-soft);
+    border-left: 2px solid var(--rubric);
+    background: var(--card);
+    min-height: 3.6rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  #out.err { border-left-color: var(--ink-faint); color: var(--ink-soft); font-size: 15px; }
+
+  .egs { margin-top: 2rem; }
+  .egs ul { list-style: none; padding: 0; margin: 0.75rem 0 0; }
+  .egs li { border-top: 1px solid var(--rule-soft); }
+  .egs li:last-child { border-bottom: 1px solid var(--rule-soft); }
+  .egs button {
+    width: 100%;
+    text-align: left;
+    padding: 0.7rem 0;
+    background: none;
+    border: 0;
+    font-family: var(--serif);
+    font-size: 16px;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .egs button:hover { color: var(--rubric); }
+
+  dl.facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: 1.5rem 1rem;
+    margin: 0;
+  }
+  dl.facts dt {
+    font-family: var(--serif);
+    font-size: 1.5rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  dl.facts dd {
+    margin: 0.4rem 0 0;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  footer { margin-top: 2.5rem; font-family: var(--mono); font-size: 12px; color: var(--ink-faint); }
+  footer a { color: var(--rubric); }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="label">Encoder–decoder transformer · 81M parameters</p>
+  <h1>English ↔ Roman Urdu</h1>
+  <p class="lede">
+    A transformer built from primitives in PyTorch rather than assembled from a
+    library — multi-head attention, positional encoding, residual connections,
+    layer norm, the encoder and decoder stacks, the projection head. Trained on
+    1.81M sentence pairs built for this project, because no public
+    English–Roman Urdu corpus existed.
+  </p>
+  <p class="lede">
+    <strong>It runs on your machine, not a server.</strong> The weights are
+    quantised to int8 and downloaded once, then every translation happens in
+    this tab — offline, and with nothing you type leaving the browser.
+  </p>
+
+  <hr>
+
+  <!-- ── loading ─────────────────────────────────────────── -->
+  <section id="boot">
+    <p class="label">Loading the model</p>
+    <div id="bar"><div id="fill"></div></div>
+    <p id="bootnote">Starting…</p>
+  </section>
+
+  <!-- ── app ─────────────────────────────────────────────── -->
+  <section id="app" hidden>
+    <div class="dirs" role="group" aria-label="Translation direction">
+      <button type="button" data-dir="auto" aria-pressed="true">Auto</button>
+      <button type="button" data-dir="ur" aria-pressed="false">To Roman Urdu</button>
+      <button type="button" data-dir="en" aria-pressed="false">To English</button>
+    </div>
+
+    <label for="src" style="position:absolute;left:-9999px">Text to translate</label>
+    <textarea id="src" placeholder="Type a sentence…" autocomplete="off" spellcheck="false"></textarea>
+
+    <div class="row">
+      <button id="go" type="button">Translate</button>
+      <span id="note"></span>
+    </div>
+
+    <div id="out" role="status" aria-live="polite"></div>
+
+    <div class="egs">
+      <p class="label">Try one</p>
+      <ul id="egs"></ul>
+    </div>
+  </section>
+
+  <hr>
+
+  <dl class="facts">
+    <div><dt>81M</dt><dd>parameters</dd></div>
+    <div><dt>1.81M</dt><dd>sentence pairs</dd></div>
+    <div><dt>24k</dt><dd>joint BPE vocab</dd></div>
+    <div><dt>23.2 / 30.7</dt><dd>BLEU en→ur / ur→en</dd></div>
+  </dl>
+
+  <footer>
+    <a href="https://github.com/hasyarshad/roman-urdu-translator" target="_blank" rel="noopener">Source</a> ·
+    <a href="https://huggingface.co/hasyarshad/roman-urdu-translator" target="_blank" rel="noopener">Weights</a> ·
+    <a href="https://haseeb-arshad.me/projects" target="_blank" rel="noopener">More projects</a>
+  </footer>
+</div>
+
+<script type="module">
+import { Translator } from "./translator.js";
+
+const EXAMPLES = [
+  "wo larki bohat pyari hai",
+  "mujhe kal subah jaldi uthna hai",
+  "The weather in Edmonton is cold today",
+  "kya tum mere saath chaloge",
+];
+
+const boot = document.getElementById("boot");
+const fill = document.getElementById("fill");
+const bootnote = document.getElementById("bootnote");
+const app = document.getElementById("app");
+const src = document.getElementById("src");
+const out = document.getElementById("out");
+const go = document.getElementById("go");
+const note = document.getElementById("note");
+
+let engine = null;
+let dir = "auto";
+
+const mb = (n) => (n / 1e6).toFixed(1);
+
+document.querySelectorAll(".dirs button").forEach((b) => {
+  b.addEventListener("click", () => {
+    dir = b.dataset.dir;
+    document.querySelectorAll(".dirs button").forEach((o) =>
+      o.setAttribute("aria-pressed", String(o === b)),
+    );
+  });
+});
+
+const list = document.getElementById("egs");
+for (const text of EXAMPLES) {
+  const li = document.createElement("li");
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = text;
+  b.addEventListener("click", () => { src.value = text; translate(); });
+  li.appendChild(b);
+  list.appendChild(li);
+}
+
+// Two files, and the second is the larger. Weighting the bar by their real
+// sizes stops it racing to 40% and then crawling.
+const WEIGHTS = { encoder: 32.3, decoder: 51.2 };
+const TOTAL = WEIGHTS.encoder + WEIGHTS.decoder;
+const done = { encoder: 0, decoder: 0 };
+
+try {
+  engine = await Translator.load({
+    onProgress: ({ name, received, total }) => {
+      done[name] = (received / total) * WEIGHTS[name];
+      const pct = ((done.encoder + done.decoder) / TOTAL) * 100;
+      fill.style.width = `${pct.toFixed(1)}%`;
+      bootnote.textContent =
+        `${name} · ${mb(received)} / ${mb(total)} MB · ${pct.toFixed(0)}% of ${TOTAL.toFixed(0)} MB total`;
+    },
+  });
+
+  bootnote.textContent = "Ready. Cached now, so a reload is instant.";
+  fill.style.width = "100%";
+  boot.hidden = true;
+  app.hidden = false;
+  src.focus();
+} catch (error) {
+  fill.style.background = "var(--ink-faint)";
+  bootnote.textContent = `Could not load the model: ${error.message}`;
+}
+
+async function translate() {
+  if (!engine) return;
+  const text = src.value.trim();
+  if (!text) { src.focus(); return; }
+
+  go.disabled = true;
+  note.textContent = "translating…";
+  out.className = "";
+  out.textContent = "";
+
+  const started = performance.now();
+  try {
+    // Streamed, so the sentence appears as it is decoded rather than all at
+    // once — which also makes it obvious the work is happening locally.
+    const result = await engine.translate(text, dir, {
+      onToken: (partial) => { out.textContent = partial; },
+    });
+    out.textContent = result;
+    note.textContent = `${((performance.now() - started) / 1000).toFixed(2)}s in your browser`;
+  } catch (error) {
+    out.className = "err";
+    out.textContent = error.message;
+    note.textContent = "";
+  } finally {
+    go.disabled = false;
+  }
+}
+
+go.addEventListener("click", translate);
+src.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); translate(); }
+});
+</script>
+</body>
+</html>
